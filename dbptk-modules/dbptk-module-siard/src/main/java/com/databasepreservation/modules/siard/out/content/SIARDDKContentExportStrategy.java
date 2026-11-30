@@ -488,8 +488,9 @@ public class SIARDDKContentExportStrategy implements ContentExportStrategy {
 
   private String writeLobToSiardStorage(InputStream zis, int fileCount, String extension) throws Exception {
     String outputPath = contentPathExportStrategy.getBlobFilePath(-1, -1, -1, -1) + fileCount + "." + extension;
-    OutputStream out = SIARDDKFileIndexFileStrategy.getLOBWriter(baseContainer, outputPath, writeStrategy);
-    zis.transferTo(out);
+    try (OutputStream out = SIARDDKFileIndexFileStrategy.getLOBWriter(baseContainer, outputPath, writeStrategy)) {
+      zis.transferTo(out);
+    }
     SIARDDKFileIndexFileStrategy.addFile(outputPath);
     return outputPath;
   }
