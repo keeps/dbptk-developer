@@ -15,13 +15,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import javax.xml.XMLConstants;
 
-import com.databasepreservation.modules.siard.in.path.SIARDDKPathImportStrategy;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.xml.sax.Attributes;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
-
 import com.databasepreservation.common.io.providers.DummyInputStreamProvider;
 import com.databasepreservation.model.data.BinaryCell;
 import com.databasepreservation.model.data.Cell;
@@ -30,21 +29,23 @@ import com.databasepreservation.model.data.SimpleCell;
 import com.databasepreservation.model.exception.ModuleException;
 import com.databasepreservation.model.modules.DatabaseExportModule;
 import com.databasepreservation.modules.siard.constants.SIARDDKConstants;
+import com.databasepreservation.modules.siard.in.path.SIARDDKPathImportStrategy;
 
 /**
  *
  * @author Alexandre Flores <aflores@keep.pt>
  */
-public abstract class SIARDDKDocIndexHandler extends DefaultHandler {
+public abstract class SIARDDKDocIndexContentImportHandler extends DefaultHandler {
   protected SIARDDKDocIndexDoc currentDoc;
   protected StringBuilder currentElementCharacters;
+  protected boolean currentElementIsNil;
 
   private SIARDDKPathImportStrategy pathImportStrategy;
   private DatabaseExportModule databaseExportModule;
   private int rowCounter;
 
-  public SIARDDKDocIndexHandler(SIARDDKPathImportStrategy pathImportStrategy,
-    DatabaseExportModule databaseExportModule) {
+  public SIARDDKDocIndexContentImportHandler(SIARDDKPathImportStrategy pathImportStrategy,
+                                             DatabaseExportModule databaseExportModule) {
     this.pathImportStrategy = pathImportStrategy;
     this.databaseExportModule = databaseExportModule;
     rowCounter = 0;
@@ -63,6 +64,7 @@ public abstract class SIARDDKDocIndexHandler extends DefaultHandler {
   @Override
   public void startElement(String uri, String localName, String qName, Attributes attributes) throws SAXException {
     currentElementCharacters = new StringBuilder();
+    currentElementIsNil = isNil(attributes);
 
     if (localName.equals(getDocLocalName())) {
       startElementDoc(uri, localName, qName, attributes);
@@ -164,15 +166,19 @@ public abstract class SIARDDKDocIndexHandler extends DefaultHandler {
   }
 
   protected void endElementDocID() {
-    this.currentDoc.setDocID(new BigInteger(this.currentElementCharacters.toString()));
+    this.currentDoc.setDocID(new BigInteger(this.currentElementCharacters.toString().trim()));
   }
 
   protected void endElementParentID() {
-    this.currentDoc.setParentID(new BigInteger(this.currentElementCharacters.toString()));
+    if (currentElementIsNil) {
+      this.currentDoc.setParentID(null);
+    } else {
+      this.currentDoc.setParentID(new BigInteger(this.currentElementCharacters.toString().trim()));
+    }
   }
 
   protected  void endElementMediaID() {
-    this.currentDoc.setMediaID(new BigInteger(this.currentElementCharacters.toString()));
+    this.currentDoc.setMediaID(new BigInteger(this.currentElementCharacters.toString().trim()));
   }
 
   protected  void endElementContainerFolder() {
@@ -189,6 +195,15 @@ public abstract class SIARDDKDocIndexHandler extends DefaultHandler {
 
   protected void endElementGmlXSD() {
     this.currentDoc.setGmlXSD(this.currentElementCharacters.toString());
+  }
+
+  private static boolean isNil(Attributes attributes) {
+    String nil = attributes.getValue(XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI, "nil");
+    if (nil == null) {
+      return false;
+    }
+    nil = nil.trim();
+    return "true".equals(nil) || "1".equals(nil);
   }
 
   abstract String getDocLocalName();

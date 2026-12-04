@@ -178,18 +178,19 @@ public class MetadataColumnsValidator extends MetadataValidator {
       for (int j = 0; j < columnNodes.getLength(); j++) {
         Element column = (Element) columnNodes.item(j);
         String name = XMLUtils.getChildTextContext(column, Constants.NAME);
-        String type = XMLUtils.getChildTextContext(column, Constants.TYPE);
+        String columnType = XMLUtils.getChildTextContext(column, Constants.TYPE);
 
         String path = buildPath(Constants.SCHEMA, schemaName, Constants.TABLE, tableName, Constants.COLUMN, name);
 
-        if (type == null || type.isEmpty()) {
+        if (columnType == null || columnType.isEmpty()) {
           setError(A_M_561_2, String.format("Aborted because column type is mandatory (%s)", path));
           hasErrors = true;
-        } else if (type.equals(Constants.CHARACTER_LARGE_OBJECT) || type.equals(Constants.BINARY_LARGE_OBJECT)
-          || type.equals(Constants.BLOB) || type.equals(Constants.CLOB) || type.equals(Constants.XML_LARGE_OBJECT)) {
-          String folder = XMLUtils.getChildTextContext(column, Constants.LOB_FOLDER);
+        } else if (columnType.equals(Constants.CHARACTER_LARGE_OBJECT)
+          || columnType.equals(Constants.BINARY_LARGE_OBJECT) || columnType.equals(Constants.BLOB)
+          || columnType.equals(Constants.CLOB) || columnType.equals(Constants.XML_LARGE_OBJECT)) {
+          String columnLobFolder = XMLUtils.getChildTextContext(column, Constants.LOB_FOLDER);
           String columnNumber = "c" + (j + 1);
-          if (!validateLobFolder(schemaFolderName, tableFolderName, type, folder, columnNumber, path,
+          if (!validateLobFolder(schemaFolderName, tableFolderName, columnType, columnLobFolder, columnNumber, path,
             archiveLobFolder)) {
             hasErrors = true;
           }
@@ -205,8 +206,8 @@ public class MetadataColumnsValidator extends MetadataValidator {
    * are stored internally in the SIARD archive and the column has data in it then
    * this element should exist.
    */
-  private boolean validateLobFolder(String schemaFolder, String tableFolder, String type, String folder, String column,
-    String path, String archiveLobFolder) {
+  private boolean validateLobFolder(String schemaFolder, String tableFolder, String columnType, String columnLobFolder,
+    String column, String path, String archiveLobFolder) {
     boolean hasErrors = false;
     String pathToTableColumn = createPath(Constants.SIARD_CONTENT_FOLDER, schemaFolder, tableFolder);
 
@@ -239,29 +240,25 @@ public class MetadataColumnsValidator extends MetadataValidator {
             rowNumber++;
           if (streamReader.getLocalName().equalsIgnoreCase(column)) {
             if (streamReader.getAttributeCount() > 0) {
-              String fileName = Constants.SIARD_CONTENT_FOLDER + "/" + folder
-                + streamReader.getAttributeValue(null, "file");
-              if (!zipFileManagerStrategy.getZipArchiveEntriesPath(this.path).contains(fileName)) {
-                fileName = streamReader.getAttributeValue(null, "file");
-              }
+              String fileName = streamReader.getAttributeValue(null, "file");
               if (!fileName.isEmpty()) {
                 String fullLobPath;
                 boolean isInternal = false;
-                String lobsDir = archiveLobFolder;
-                if (lobsDir == null) {
-                  lobsDir = "";
+                String resolvedArchiveLobsFolder = archiveLobFolder;
+                if (resolvedArchiveLobsFolder == null) {
+                  resolvedArchiveLobsFolder = "";
                 }
-                String columnLobsDir = folder;
-                if (columnLobsDir == null) {
-                  columnLobsDir = "";
+                String resolvedColumnLobFolder = columnLobFolder;
+                if (resolvedColumnLobFolder == null) {
+                  resolvedColumnLobFolder = "";
                 }
                 if (fileName.startsWith(File.separator)) {
                   fullLobPath = fileName;
-                } else if (columnLobsDir.startsWith(File.separator)) {
-                  fullLobPath = Path.of(columnLobsDir, fileName).toString();
+                } else if (resolvedColumnLobFolder.startsWith(File.separator)) {
+                  fullLobPath = Path.of(resolvedColumnLobFolder, fileName).toString();
                 } else {
-                  fullLobPath = Path.of(lobsDir, columnLobsDir, fileName).toString();
-                  isInternal = Paths.get(fullLobPath).getName(0).toString().equals(Constants.SIARD_CONTENT_FOLDER);
+                  fullLobPath = Path.of(resolvedArchiveLobsFolder, resolvedColumnLobFolder, fileName).toString();
+                  isInternal = Paths.get(fullLobPath).normalize().startsWith(Constants.SIARD_CONTENT_FOLDER);
                 }
                 if (isInternal) {
                   // Internal LOB
@@ -269,12 +266,12 @@ public class MetadataColumnsValidator extends MetadataValidator {
                     setError(A_M_561_2, String.format("not found record '%s' required by '%s'", fileName, String
                       .format("%s [row: %s column: %s]", pathToTableColumn, Integer.toString(rowNumber), column)));
                     hasErrors = true;
-                  } else if (folder == null || folder.isEmpty()) {
-                    addWarning(A_M_561_2, String.format("lobFolder must be set for column type  %s", type), path);
+                  } else if (columnLobFolder == null || columnLobFolder.isEmpty()) {
+                    addWarning(A_M_561_2, String.format("lobFolder must be set for column type  %s", columnType), path);
                   }
                 } else {
-                  if (folder == null) {
-                    folder = "";
+                  if (columnLobFolder == null) {
+                    columnLobFolder = "";
                   }
                   // External LOB
                   File SIARDFile = getSIARDPackagePath().resolve(fullLobPath).toFile();
@@ -285,8 +282,8 @@ public class MetadataColumnsValidator extends MetadataValidator {
                     setError(A_M_561_2, String.format("not found external lob '%s' required by '%s'", fileName, String
                       .format("%s [row: %s column: %s]", pathToTableColumn, Integer.toString(rowNumber), column)));
                     hasErrors = true;
-                  } else if (folder == null || folder.isEmpty()) {
-                    addWarning(A_M_561_2, String.format("lobFolder must be set for column type  %s", type), path);
+                  } else if (columnLobFolder == null || columnLobFolder.isEmpty()) {
+                    addWarning(A_M_561_2, String.format("lobFolder must be set for column type  %s", columnType), path);
                   }
                 }
               }
