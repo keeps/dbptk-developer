@@ -1,5 +1,19 @@
 # Changelog
 
+## Version 4.6.0 (04/12/2026)
+#### New Features
+- Fetching users from Azure databases
+
+#### Changes
+- Now using s3mock for S3 tests
+- SAXParsing more widely used instead of full document loading in SIARD DK imports
+
+#### Bug fixes
+- Minor improvements to error handling in LOB writing for SIARD DK
+- SIARD 2.2 internal LOB paths now better respect the specification
+- SIARD DK doc index imports now correctly handle “nil” values for parent IDs
+---
+
 ## Version 4.5.0 (21/10/2026)
 #### New Features
 - Communication with the external normalization service
@@ -261,13 +275,3 @@ Special thanks to @daniel-skovenborg for his contributions to this release
 ## Version 2.10.2 (27/09/2022)
 #### Enhancements
 * Add missing data to LOB cells #533 
----
-
-## Version 2.10.1 (28/06/2022)
-#### Bug Fixes
-
-* Materialized option doesn't handle the structure as a table #513
-
-#### Enhancements
-* Remove percentage indicator from table progress #514
-* Add folder property to table structure #515
