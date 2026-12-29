@@ -7,15 +7,20 @@
  */
 package com.databasepreservation.modules.oracle.out;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.databasepreservation.model.data.Cell;
 import com.databasepreservation.model.exception.ModuleException;
 import com.databasepreservation.model.exception.UnknownTypeException;
+import com.databasepreservation.model.structure.ColumnStructure;
 import com.databasepreservation.model.structure.SchemaStructure;
 import com.databasepreservation.model.structure.TableStructure;
 import com.databasepreservation.modules.jdbc.out.JDBCExportModule;
@@ -112,6 +117,22 @@ public class Oracle12cJDBCExportModule extends JDBCExportModule {
     }
 
     LOGGER.info("Handling schema structure {} finished", schema.getName());
+  }
+
+  @Override
+  protected void handleSimpleTypeDateTimeDataCell(String data, PreparedStatement ps, int index, Cell cell,
+    ColumnStructure column) throws SQLException {
+    String sql99TypeName = column.getType().getSql99TypeName();
+    boolean isTimestamp = "TIMESTAMP".equalsIgnoreCase(sql99TypeName)
+      || "TIMESTAMP WITH TIME ZONE".equalsIgnoreCase(sql99TypeName);
+
+    if (isTimestamp && data != null) {
+      // bind as a timestamp instead of a string, otherwise Oracle parses the value
+      // using the session's NLS_TIMESTAMP_FORMAT (ORA-01843, ORA-01861)
+      ps.setTimestamp(index, Timestamp.from(Instant.parse(data)));
+    } else {
+      super.handleSimpleTypeDateTimeDataCell(data, ps, index, cell, column);
+    }
   }
 
   @Override
