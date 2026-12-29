@@ -17,7 +17,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.geotools.data.oracle.sdo.GeometryConverter;
@@ -188,6 +190,27 @@ public class Oracle12cJDBCImportModule extends JDBCImportModule {
     }
 
     return moduleException;
+  }
+
+  @Override
+  protected Set<String> getIgnoredImportedTables(String schemaName) throws ModuleException {
+    Set<String> ignoredTables = new HashSet<>();
+
+    try (PreparedStatement statement = getConnection().prepareStatement(
+      "SELECT TABLE_NAME FROM ALL_TABLES WHERE OWNER = ? AND IOT_TYPE IN ('IOT_OVERFLOW', 'IOT_MAPPING')")) {
+      statement.setString(1, schemaName);
+
+      try (ResultSet rs = statement.executeQuery()) {
+        while (rs.next()) {
+          ignoredTables.add(rs.getString(1));
+        }
+      }
+    } catch (SQLException e) {
+      LOGGER.warn("Could not identify the overflow and mapping tables of index-organized tables in schema {}",
+        schemaName, e);
+    }
+
+    return ignoredTables;
   }
 
   @Override

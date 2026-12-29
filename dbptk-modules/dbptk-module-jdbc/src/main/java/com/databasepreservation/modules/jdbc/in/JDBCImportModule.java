@@ -36,6 +36,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -621,6 +622,19 @@ public class JDBCImportModule implements DatabaseImportModule {
   }
 
   /**
+   * Names of the tables that exist only as implementation details of the DBMS and
+   * must never be imported, even if they were selected in the module
+   * configuration.
+   *
+   * @param schemaName
+   *          the schema name
+   * @return the names of the tables to be ignored in the given schema
+   */
+  protected Set<String> getIgnoredImportedTables(String schemaName) throws ModuleException {
+    return Collections.emptySet();
+  }
+
+  /**
    * @param schema
    *          the schema structure
    * @return the database tables of a given schema
@@ -664,13 +678,17 @@ public class JDBCImportModule implements DatabaseImportModule {
       }
     }
 
+    Set<String> ignoredTables = getIgnoredImportedTables(schema.getName());
+
     try (
       ResultSet rset = getMetadata().getTables(dbStructure.getName(), schema.getName(), "%", new String[] {"TABLE"})) {
       while (rset.next()) {
         String tableName = rset.getString(3);
         String tableDescription = rset.getString(5);
 
-        if (getModuleConfiguration().isSelectedTable(schema.getName(), tableName)) {
+        if (ignoredTables.contains(tableName)) {
+          LOGGER.info("Ignoring internal table {}.{}", schema.getName(), tableName);
+        } else if (getModuleConfiguration().isSelectedTable(schema.getName(), tableName)) {
           LOGGER.info("Obtaining table structure for {}.{}", schema.getName(), tableName);
           tables.add(getTableStructure(schema, tableName, tableIndex, tableDescription, false));
           tableIndex++;
