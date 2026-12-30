@@ -110,7 +110,7 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
   private HashMap<String, Set<String>> primaryKeyData = new HashMap<>();
   private TreeMap<SIARDContent, HashMap<String, String>> columnTypes = new TreeMap<>();
   private TreeMap<SIARDContent, List<String>> foreignKeyColumns = new TreeMap<>();
-  private TreeMap<SIARDContent, Integer> rows = new TreeMap<>();
+  private TreeMap<SIARDContent, Long> rows = new TreeMap<>();
   private final DB db;
 
   private Pattern patternBigIntRegex;
@@ -567,7 +567,7 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
    */
   private void numberOfNullValuesForForeignKey() {
     observer.notifyMessage(MODULE_NAME, A_T_6011, "Validating foreign key null values", ValidationReporterStatus.START);
-    HashMap<SIARDContent, HashMap<String, Integer>> countColumnsMap = new HashMap<>();
+    HashMap<SIARDContent, HashMap<String, Long>> countColumnsMap = new HashMap<>();
 
     for (Map.Entry<SIARDContent, List<String>> entry : foreignKeyColumns.entrySet()) {
       String path = validatorPathStrategy.getXMLTablePathFromFolder(entry.getKey().getSchema(),
@@ -587,7 +587,7 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
               if (countColumnsMap.get(entry.getKey()) != null) {
                 updateCounter(countColumnsMap.get(entry.getKey()), tagName);
               } else {
-                final HashMap<String, Integer> map = new HashMap<>();
+                final HashMap<String, Long> map = new HashMap<>();
                 updateCounter(map, tagName);
                 countColumnsMap.put(entry.getKey(), map);
               }
@@ -606,10 +606,10 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
 
     for (Map.Entry<SIARDContent, List<String>> entry : foreignKeyColumns.entrySet()) {
       for (String columnIndex : entry.getValue()) {
-        int numberOfNulls;
+        long numberOfNulls;
 
-        final int metadataXMLNumberOfRows = rows.get(entry.getKey());
-        final int numberOfRows;
+        final long metadataXMLNumberOfRows = rows.get(entry.getKey());
+        final long numberOfRows;
         if (countColumnsMap.get(entry.getKey()) != null) {
           if (countColumnsMap.get(entry.getKey()).get(columnIndex) != null) {
             numberOfRows = countColumnsMap.get(entry.getKey()).get(columnIndex);
@@ -647,13 +647,8 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
     }
   }
 
-  private void updateCounter(HashMap<String, Integer> countColumnsMap, String columnIndex) {
-    if (countColumnsMap.get(columnIndex) != null) {
-      Integer integer = countColumnsMap.get(columnIndex);
-      countColumnsMap.put(columnIndex, ++integer);
-    } else {
-      countColumnsMap.put(columnIndex, 1);
-    }
+  private void updateCounter(HashMap<String, Long> countColumnsMap, String columnIndex) {
+    countColumnsMap.merge(columnIndex, 1L, Long::sum);
   }
 
   private void obtainValidationData()
@@ -729,7 +724,7 @@ public class RequirementsForTableDataValidator extends ValidatorComponentImpl {
         Constants.NAMESPACE_FOR_METADATA);
       for (int k = 0; k < result.getLength(); k++) {
         final String rowsValue = result.item(k).getNodeValue();
-        rows.put(new SIARDContent(schemaFolder, tableFolder), Integer.parseInt(rowsValue));
+        rows.put(new SIARDContent(schemaFolder, tableFolder), Long.parseLong(rowsValue));
       }
     }
   }

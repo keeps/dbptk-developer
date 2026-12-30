@@ -82,7 +82,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
   private HashMap<SIARDContent, HashMap<String, String>> arrayType = new HashMap<>();
   private HashMap<SIARDContent, HashMap<String, AdvancedOrStructuredColumn>> advancedOrStructuredDataType = new HashMap<>();
   private TreeMap<SIARDContent, HashMap<String, String>> numberOfNullable = new TreeMap<>();
-  private TreeMap<SIARDContent, Integer> numberOfRows = new TreeMap<>();
+  private TreeMap<SIARDContent, Long> numberOfRows = new TreeMap<>();
   private List<String> skipped = new ArrayList<>();
   private List<String> warnings = new ArrayList<>();
   private HashMap<String, Type> types = new HashMap<>();
@@ -626,7 +626,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
 
       try (InputStream is = zipFileManagerStrategy.getZipInputStream(path, XMLPath)) {
         XMLStreamReader streamReader = factory.createXMLStreamReader(is);
-        HashMap<String, Integer> countColumnsMap = new HashMap<>();
+        HashMap<String, Long> countColumnsMap = new HashMap<>();
         while (streamReader.hasNext()) {
           streamReader.next();
           if (streamReader.getEventType() == START_ELEMENT) {
@@ -641,8 +641,8 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
 
         for (Map.Entry<String, String> values : entry.getValue().entrySet()) {
           if (values.getValue().equals("false")) {
-            final int number = numberOfRows.get(entry.getKey());
-            final int nodeCounter;
+            final long number = numberOfRows.get(entry.getKey());
+            final long nodeCounter;
             if (countColumnsMap.get(values.getKey()) != null) {
               nodeCounter = countColumnsMap.get(values.getKey());
             } else {
@@ -732,7 +732,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
    */
   private boolean validateNumberOfLinesInATable() {
     observer.notifyComponent(P_4310, ValidationReporterStatus.START);
-    for (Map.Entry<SIARDContent, Integer> entry : numberOfRows.entrySet()) {
+    for (Map.Entry<SIARDContent, Long> entry : numberOfRows.entrySet()) {
       String XSDPath = validatorPathStrategy.getXSDTablePathFromFolder(entry.getKey().getSchema(),
         entry.getKey().getTable());
 
@@ -741,10 +741,10 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
 
       observer.notifyElementValidating(P_4310, XMLPath);
 
-      int rows = entry.getValue();
+      long rows = entry.getValue();
       try (InputStream is = zipFileManagerStrategy.getZipInputStream(path, XMLPath)) {
         XMLStreamReader streamReader = factory.createXMLStreamReader(is);
-        int numberOfRowsInXMLFile = 0;
+        long numberOfRowsInXMLFile = 0;
         while (streamReader.hasNext()) {
           streamReader.next();
           if (streamReader.getEventType() == START_ELEMENT) {
@@ -767,7 +767,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
            * The number of lines in a table in metadata.xml must fit into the area
            * specified in the corresponding table[number].xsd.
            */
-          int minOccurs = Integer.parseInt(minOccursString);
+          long minOccurs = Long.parseLong(minOccursString);
           if (minOccurs < 0)
             P_4310_ERRORS.add("The minOccurs attribute is negative at " + XSDPath);
 
@@ -776,7 +776,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
               .add("The number of rows at " + XMLPath + " is less than defined by minOccurs attribute at " + XSDPath);
 
           if (!maxOccursString.equals("unbounded")) {
-            int maxOccurs = Integer.parseInt(maxOccursString);
+            long maxOccurs = Long.parseLong(maxOccursString);
             if (rows > maxOccurs)
               P_4310_ERRORS
                 .add("The number of rows at " + XMLPath + " is more than defined by maxOccurs attribute at " + XSDPath);
@@ -818,7 +818,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
     observer.notifyComponent(A_P_4310, ValidationReporterStatus.START);
 
     // Count number of row element in table[number].xml
-    for (Map.Entry<SIARDContent, Integer> entry : numberOfRows.entrySet()) {
+    for (Map.Entry<SIARDContent, Long> entry : numberOfRows.entrySet()) {
       final String XMLPath = validatorPathStrategy.getXMLTablePathFromFolder(entry.getKey().getSchema(),
         entry.getKey().getTable());
 
@@ -826,7 +826,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
 
       try (InputStream is = zipFileManagerStrategy.getZipInputStream(path, XMLPath)) {
         XMLStreamReader streamReader = factory.createXMLStreamReader(is);
-        int count = 0;
+        long count = 0;
         while (streamReader.hasNext()) {
           streamReader.next();
 
@@ -876,13 +876,8 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
   /*
    * Auxiliary Methods
    */
-  private void updateCounter(HashMap<String, Integer> countColumnsMap, String columnIndex) {
-    if (countColumnsMap.get(columnIndex) != null) {
-      Integer integer = countColumnsMap.get(columnIndex);
-      countColumnsMap.put(columnIndex, ++integer);
-    } else {
-      countColumnsMap.put(columnIndex, 1);
-    }
+  private void updateCounter(HashMap<String, Long> countColumnsMap, String columnIndex) {
+    countColumnsMap.merge(columnIndex, 1L, Long::sum);
   }
 
   private String validateFieldSequence(List<Field> fields, List<Attribute> attributes) {
@@ -1069,7 +1064,7 @@ public class MetadataAndTableDataValidator extends ValidatorComponentImpl {
           }
         }
         numberOfNullable.put(content, nullableMap);
-        numberOfRows.put(content, Integer.parseInt(rows));
+        numberOfRows.put(content, Long.parseLong(rows));
       }
     }
   }
